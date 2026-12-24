@@ -57,7 +57,8 @@ to case, is not added twice.
      toolbar icon. Paste the token and click **Test and save**. Leave **Owner** blank
      to use the token's account. The test reads `hits.json` and checks that the token
      can write to the repo, so a token left at **Contents: Read-only** fails here
-     instead of on the first **Git It!** click.
+     instead of on the first **Git It!** click. A repo with no commits yet can't be
+     checked this way, so for a new empty repo the first click reports the problem.
 
 4. Build and run the tray app (needs the .NET 11 SDK):
 
