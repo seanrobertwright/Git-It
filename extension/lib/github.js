@@ -80,7 +80,32 @@ async function failure(res, what) {
   if (res.status === 401) {
     return new GitItError('GitHub rejected the token (401). Update it in the Git It! options.', 'not-configured');
   }
+  if (res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0') {
+    const needed = describePermissions(res.headers.get('x-accepted-github-permissions'));
+    if (needed) {
+      return new GitItError(
+        `${what} failed: the token needs ${needed}. Edit the token's repository permissions on GitHub.`,
+      );
+    }
+  }
   return new GitItError(`${what} failed: HTTP ${res.status}${detail ? ` (${detail})` : ''}`);
+}
+
+// Turns GitHub's X-Accepted-GitHub-Permissions header (for example `contents=write`) into
+// the wording of the token settings page. Alternative sets are separated by `;`; only the
+// first is shown. Returns '' when the header is missing or unrecognised.
+function describePermissions(header) {
+  const LEVELS = { read: 'Read-only', write: 'Read and write', admin: 'Admin' };
+  const first = typeof header === 'string' ? header.split(';')[0] : '';
+  const parts = first
+    .split(',')
+    .map((p) => p.trim().split('='))
+    .filter(([name, level]) => /^[a-z_]+$/.test(name ?? '') && Object.hasOwn(LEVELS, level ?? ''))
+    .map(([name, level]) => {
+      const label = name.replace(/_/g, ' ');
+      return `${label[0].toUpperCase()}${label.slice(1)}: ${LEVELS[level]}`;
+    });
+  return parts.join(', ');
 }
 
 function encodeUtf8Base64(text) {
@@ -161,6 +186,19 @@ export async function readHits(cfg) {
     b64 = (await blobRes.json()).content;
   }
   return { doc: parseDoc(decodeUtf8Base64(b64)), sha: meta.sha };
+}
+
+// Confirms the token can write to the bookmarks repo without changing anything visible:
+// it creates a git blob, which needs Contents: Read and write but is never referenced by
+// a commit. An empty repo has no git database yet (409), so the check is skipped there
+// and the first save reports any problem instead.
+export async function checkWriteAccess(cfg) {
+  const res = await request(`${repoPath(cfg.owner, cfg.repo)}/git/blobs`, cfg.token, {
+    method: 'POST',
+    body: { content: 'Git It! write check\n', encoding: 'utf-8' },
+  });
+  if (res.ok || res.status === 409) return;
+  throw await failure(res, `Checking write access to ${cfg.owner}/${cfg.repo}`);
 }
 
 // Adds `hit` to the top of hits.json as one commit. The write carries the sha it read,
