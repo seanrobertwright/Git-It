@@ -55,7 +55,10 @@ to case, is not added twice.
      and pick the `extension` folder.
    - The settings page opens on install. You can reopen it later by clicking the
      toolbar icon. Paste the token and click **Test and save**. Leave **Owner** blank
-     to use the token's account.
+     to use the token's account. The test reads `hits.json` and checks that the token
+     can write to the repo, so a token left at **Contents: Read-only** fails here
+     instead of on the first **Git It!** click. A repo with no commits yet can't be
+     checked this way, so for a new empty repo the first click reports the problem.
 
 4. Build and run the tray app (needs the .NET 11 SDK):
 

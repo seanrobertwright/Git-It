@@ -1,6 +1,7 @@
 import {
   GitItError,
   addHit,
+  checkWriteAccess,
   getLogin,
   getRepoInfo,
   hitNames,
@@ -61,6 +62,7 @@ async function handleSaveConfig(msg) {
   const cfg = normalizeConfig(merged);
   if (!cfg.owner) cfg.owner = await getLogin(cfg.token);
   const { doc } = await readHits(cfg);
+  await checkWriteAccess(cfg);
   await chrome.storage.local.set({ config: cfg });
   cache = { key: cacheKey(cfg), at: Date.now(), names: hitNames(doc) };
   return { owner: cfg.owner, repo: cfg.repo, count: doc.hits.length };
